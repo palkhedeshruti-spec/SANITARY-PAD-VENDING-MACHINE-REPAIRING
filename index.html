@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stayhappy Vending Repair</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Group 31 project: diagnosing and repairing a Stayhappy sanitary napkin vending machine. Sanjivani University.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout concept: long single-page project report, sticky nav, alternating bands, photo-led sections.
+   Palette taken from the machine itself: magenta panel, white cabinet, grey steel. */
+:root{
+  --bg:#faf6f9; --surface:#ffffff; --band:#f3eaf1; --ink:#2a1330; --muted:#6a5671; --line:#e6d8e3;
+  --accent:#b5124f; --accent-ink:#ffffff; --accent-soft:#fbe1ec; --steel:#8a8190;
+  --ok:#17794a; --warn:#9a5600;
+  --font-display:'Space Grotesk',system-ui,sans-serif; --font-body:'Inter',system-ui,sans-serif; --font-mono:'JetBrains Mono',ui-monospace,monospace;
+  --radius:10px; --shadow:0 1px 2px rgba(42,19,48,.06),0 8px 24px rgba(42,19,48,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#150a19; --surface:#211229; --band:#1b0f21; --ink:#f7ecf5; --muted:#bfa9c7; --line:#3a2445;
+  --accent:#ff74ab; --accent-ink:#2a0818; --accent-soft:#3d1830; --steel:#a79cae; --ok:#59d08f; --warn:#f0b35a;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#150a19; --surface:#211229; --band:#1b0f21; --ink:#f7ecf5; --muted:#bfa9c7; --line:#3a2445;
+  --accent:#ff74ab; --accent-ink:#2a0818; --accent-soft:#3d1830; --steel:#a79cae; --ok:#59d08f; --warn:#f0b35a;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.65 var(--font-body);margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--surface)}
+img,video{max-width:100%;display:block;height:auto}
+h1,h2,h3{font-family:var(--font-display);line-height:1.15;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:clamp(1.7rem,3.2vw,2.4rem);font-weight:700}
+h3{font-size:1.15rem;font-weight:600}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section{padding-block:72px}
+section.alt{background:var(--band)}
+.eyebrow{font:500 .75rem/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;display:block}
+.lede{font-size:1.1rem;color:var(--muted);max-width:62ch}
+.head{display:grid;gap:10px;margin-bottom:36px}
+.grid{display:grid;gap:20px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px;min-width:0}
+.card h3{margin-bottom:8px}
+.card p{color:var(--muted);margin-bottom:0;font-size:.97rem}
+.card ul{margin:10px 0 0;padding-left:1.1em;color:var(--muted);font-size:.95rem}
+.card li{margin-bottom:4px}
+.pill{display:inline-block;font:500 .72rem/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;padding:6px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.fig{margin:0;min-width:0}
+.fig img{border-radius:var(--radius);border:1px solid var(--line);width:100%;object-fit:cover;background:var(--band)}
+.fig figcaption{font-size:.85rem;color:var(--muted);margin-top:8px}
+.zoom{cursor:zoom-in;border:0;background:none;padding:0;display:block;width:100%;text-align:left;color:inherit;font:inherit}
+.zoom img{aspect-ratio:4/3}
+.zoom.tall img{aspect-ratio:3/4}
+.zoom.shot img{aspect-ratio:auto;object-fit:contain}
+
+/* header */
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:16px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:700 1rem/1.1 var(--font-display);flex:none}
+.brand small{display:block;font:500 .68rem/1.2 var(--font-mono);letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.brand .mark{width:34px;height:34px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 .9rem var(--font-display)}
+nav{margin-left:auto;display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+nav a{font-size:.85rem;font-weight:500;color:var(--muted);text-decoration:none;padding:8px 10px;border-radius:8px;white-space:nowrap}
+nav a:hover{background:var(--accent-soft);color:var(--accent)}
+.iconbtn{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;height:38px;padding:0 12px;font:500 .85rem var(--font-body);cursor:pointer}
+.iconbtn:hover{border-color:var(--accent);color:var(--accent)}
+#menuBtn{display:none}
+
+/* hero */
+.hero{padding-block:56px 64px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:center}
+.hero h1{font-size:clamp(2.2rem,5.4vw,4rem);font-weight:700;margin-bottom:18px}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero .lede{margin-bottom:26px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;text-decoration:none;font-weight:600;font-size:.95rem;padding:12px 20px;border-radius:9px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:hover{filter:brightness(1.08)}
+.hero-photo{position:relative}
+.hero-photo img{border-radius:14px;border:1px solid var(--line);box-shadow:var(--shadow);width:100%}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:48px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow:hidden}
+.fact{padding:18px 20px;border-right:1px solid var(--line);min-width:0}
+.fact:last-child{border-right:0}
+.fact b{display:block;font:700 1.7rem/1.1 var(--font-display);color:var(--accent);font-variant-numeric:tabular-nums}
+.fact span{font-size:.85rem;color:var(--muted)}
+
+/* simulator */
+.sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.cab{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;display:grid;gap:12px}
+.cab-title{font:500 .72rem/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.coil{position:relative;height:40px;border-radius:8px;background:var(--band);border:1px solid var(--line);overflow:hidden}
+.coil i{position:absolute;inset:6px 10px;background:repeating-linear-gradient(90deg,var(--steel) 0 4px,transparent 4px 16px);border-radius:4px;opacity:.85}
+.coil b{position:absolute;left:10px;top:50%;transform:translateY(-50%);font:500 .7rem var(--font-mono);background:var(--surface);color:var(--ink);padding:2px 6px;border-radius:4px;z-index:2;border:1px solid var(--line)}
+.coil.run{border-color:var(--accent)}
+.coil.run i{animation:spin .5s linear infinite}
+@keyframes spin{to{background-position:16px 0}}
+.tray{height:46px;border-radius:8px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font:500 .75rem var(--font-mono);color:var(--muted);position:relative;overflow:hidden}
+.pad{position:absolute;width:34px;height:14px;border-radius:7px;background:var(--accent);left:50%;top:-20px;margin-left:-17px;opacity:0}
+.pad.drop{animation:drop 1s ease-in forwards}
+@keyframes drop{0%{top:-20px;opacity:1}70%{top:16px;opacity:1}100%{top:16px;opacity:1}}
+.coins{display:flex;gap:10px;flex-wrap:wrap}
+.coinbtn{width:64px;height:64px;border-radius:50%;border:2px solid var(--steel);background:var(--band);color:var(--ink);font:700 1.1rem var(--font-display);cursor:pointer}
+.coinbtn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.coinbtn:disabled{opacity:.45;cursor:not-allowed}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.steps li{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--muted);font-size:.93rem;transition:.2s}
+.steps li b{font:600 .8rem var(--font-mono);flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--band);color:var(--muted)}
+.steps li.on{border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+.steps li.on b{background:var(--accent);color:var(--accent-ink)}
+.steps li.done b{background:var(--ok);color:var(--accent-ink)}
+.telemetry{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tel{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:0}
+.tel span{display:block;font:500 .66rem/1.2 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tel b{font:700 1.25rem var(--font-display);font-variant-numeric:tabular-nums}
+.note{font-size:.85rem;color:var(--muted);margin-top:12px}
+
+/* tables */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.93rem;min-width:520px}
+th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 .72rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--band)}
+tr:last-child td{border-bottom:0}
+td code{font:500 .85rem var(--font-mono);color:var(--accent)}
+
+/* diagram */
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;overflow-x:auto}
+.diagram svg{display:block;min-width:760px;width:100%;height:auto}
+.dg-box{fill:var(--band);stroke:var(--line);stroke-width:1.5}
+.dg-hot{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+.dg-t{fill:var(--ink);font:600 13px var(--font-display)}
+.dg-s{fill:var(--muted);font:500 10.5px var(--font-mono)}
+.dg-l{stroke:var(--steel);stroke-width:2;fill:none}
+.dg-p{stroke:var(--accent);stroke-width:2;fill:none}
+
+/* components */
+.part{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:28px;align-items:center;padding-block:22px}
+.part.flip{direction:rtl}.part.flip>*{direction:ltr}
+.part .zoom img{aspect-ratio:4/3}
+.part .zoom.tall img{aspect-ratio:3/4;max-height:460px}
+.tag{font:500 .72rem var(--font-mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;display:block}
+
+/* gallery */
+.gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.gallery .fig img{aspect-ratio:1;}
+
+/* videos */
+.vids{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:20px;align-items:start}
+.vid video{width:100%;border-radius:var(--radius);background:#000;border:1px solid var(--line);height:auto}
+
+/* findings */
+.find{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;align-items:start}
+.find .zoom img{aspect-ratio:4/3}
+.finding{display:grid;gap:14px}
+.finding .card{display:grid;gap:6px}
+.finding .k{font:500 .7rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.finding .rec{color:var(--ink);font-size:.95rem}
+
+/* team */
+.team{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.person{text-align:left}
+.avatar{width:64px;height:64px;border-radius:16px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 1.3rem var(--font-display);margin-bottom:16px}
+.person.lead .avatar{box-shadow:0 0 0 4px var(--accent-soft)}
+.person h3{margin-bottom:4px}
+.person .role{color:var(--muted);font-size:.9rem}
+.group-chip{display:inline-flex;gap:10px;align-items:center;border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:99px;font:500 .85rem var(--font-mono);margin-bottom:28px}
+.group-chip b{color:var(--accent)}
+
+/* learned */
+.flow{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.flow li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;align-items:start;color:var(--muted);font-size:.95rem}
+.flow li::before{content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 .85rem var(--font-display)}
+.flow li b{color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.sop{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.sop li{padding:12px 14px 12px 40px;background:var(--surface);border:1px solid var(--line);border-radius:9px;position:relative;font-size:.93rem;color:var(--muted)}
+.sop li::before{content:"";position:absolute;left:15px;top:19px;width:10px;height:10px;border-radius:2px;background:var(--warn)}
+.sop li b{color:var(--ink)}
+
+footer{background:#1a0d1f;color:#e9d9e6;padding-block:48px 28px}
+footer a{color:#ff9cc5}
+.fgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px;margin-bottom:28px}
+footer h4{margin:0 0 10px;font:500 .72rem var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:#bfa4c8}
+footer p,footer li{font-size:.9rem;color:#d7c3d3}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.copy{border-top:1px solid #3a2445;padding-top:18px;font-size:.82rem;color:#bfa4c8;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* lightbox */
+#lb{position:fixed;inset:0;z-index:100;background:rgba(10,4,14,.92);display:none;align-items:center;justify-content:center;padding:24px;flex-direction:column;gap:12px}
+#lb.open{display:flex}
+#lb img{max-width:min(96vw,1200px);max-height:82vh;border-radius:8px;object-fit:contain}
+#lb p{color:#eadcea;margin:0;text-align:center;font-size:.9rem}
+#lb button{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));background:#fff;color:#222;border:0;border-radius:8px;height:40px;padding:0 14px;font-weight:600;cursor:pointer}
+
+@media (max-width:1000px){
+  .vids{grid-template-columns:minmax(0,1fr)}
+  .vid video{max-height:520px;margin:0 auto}
+  .g4,.team,.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fact:nth-child(2){border-right:0}.fact:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  nav{display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border-bottom:1px solid var(--line);flex-direction:column;padding:8px max(16px,env(safe-area-inset-left,0px));overflow:visible}
+  nav.open{display:flex}
+  nav a{padding:12px 10px}
+  #menuBtn{display:inline-block;margin-left:auto}
+  .bar .themebtn{margin-left:0}
+}
+@media (max-width:760px){
+  #solidworks .two{grid-template-columns:minmax(0,1fr)!important}
+  section{padding-block:52px}
+  .fact b{font-size:1.25rem}
+  .hero-grid,.sim,.part,.find,.two,.fgrid{grid-template-columns:minmax(0,1fr)}
+  .part.flip{direction:ltr}
+  .g2,.g3,.vids{grid-template-columns:minmax(0,1fr)}
+  .vid video{max-height:70vh;margin:0 auto}
+  .telemetry{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero-grid{gap:28px}
+  .brand small{display:none}
+}
+@media (max-width:480px){.g4,.team,.gallery{grid-template-columns:minmax(0,1fr)}.gallery .fig img{aspect-ratio:4/3}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.coil.run i{animation:none}.pad.drop{animation-duration:.01s}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#hero" aria-label="Back to top">
+      <span class="mark">31</span>
+      <span>Stayhappy Repair<small>Makerspace · Sanjivani University</small></span>
+    </a>
+    <nav id="nav" aria-label="Sections">
+      <a href="#about">About</a>
+      <a href="#problem">Problem</a>
+      <a href="#solution">Approach</a>
+      <a href="#principle">How it works</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#solidworks">3D model</a>
+      <a href="#electronics">Electronics</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#findings">Repairs</a>
+      <a href="#team">Team</a>
+      <a href="#new-things-learned">Laser cutting</a>
+    </nav>
+    <button class="iconbtn themebtn" id="themeBtn" type="button" aria-label="Switch colour theme">Theme</button>
+    <button class="iconbtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+  </div>
+</header>
+
+<main>
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow">Group 31 · Makerspace (Tinker's Lab) · Sanjivani University</span>
+        <h1>Repairing the <em>Sanitary Napkin</em> Vending Machine</h1>
+        <p class="lede">The coin acceptor on this Stayhappy pad dispenser was rejecting every coin. We inspected the whole machine, repaired the coin detector, and got the spring rotating again with remote help from Nakshatra Technology.</p>
+        <div class="btns">
+          <a class="btn" href="#principle">See how it works</a>
+          <a class="btn ghost" href="#videos">Watch the videos</a>
+        </div>
+      </div>
+      <div class="hero-photo">
+        <button class="zoom" data-zoom="front.jpg" data-cap="Front panel of the Stayhappy Sanitary Napkin Vending Machine, price ₹5, developed by Nakshatra Technology." aria-label="Enlarge photo of the machine front">
+          <img src="front.jpg" alt="Front door of the pink Stayhappy sanitary napkin vending machine with three dispensing windows and a coin slot" width="1400" height="1047" style="aspect-ratio:auto">
+        </button>
+      </div>
+    </div>
+    <div class="facts" role="list">
+      <div class="fact" role="listitem"><b>₹5</b><span>price of one pad</span></div>
+      <div class="fact" role="listitem"><b>₹1 · ₹2 · ₹5</b><span>coins accepted</span></div>
+      <div class="fact" role="listitem"><b>3</b><span>spiral dispensing rows</span></div>
+      <div class="fact" role="listitem"><b>12 V DC</b><span>motor and coin acceptor supply</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="alt" id="about">
+  <div class="wrap two">
+    <div class="head">
+      <span class="eyebrow">About the project</span>
+      <h2>A small machine with a real job</h2>
+      <p class="lede">A sanitary napkin vending machine puts a basic hygiene product within reach at the moment someone needs it. When it stops working, the product is locked inside.</p>
+      <p>Our project is the repair of one such machine, a Stayhappy unit made by Nakshatra Technology. The machine takes coins, adds them up to the ₹5 price, and turns a motor that pushes a pad off a metal spiral into a collection tray.</p>
+      <p>We took the cabinet apart, identified every module, checked how they are wired together, and recorded what we found. This page is that record.</p>
+    </div>
+    <div class="grid g2">
+      <div class="card"><span class="pill">Machine</span><h3 style="margin-top:12px">Stayhappy vending unit</h3><p>Wall-mounted steel cabinet with a printed front panel, latch lock, three dispensing windows and a collect-pad tray.</p></div>
+      <div class="card"><span class="pill">Payment</span><h3 style="margin-top:12px">Coin operated</h3><p>Accepts ₹1, ₹2 and ₹5 coins. Several coins can be combined to reach the final amount.</p></div>
+      <div class="card"><span class="pill">Dispensing</span><h3 style="margin-top:12px">Spiral and motor</h3><p>Each row is a steel spiral turned by a small geared DC motor, so one turn moves a pad off the end.</p></div>
+      <div class="card"><span class="pill">Control</span><h3 style="margin-top:12px">EDL Vending Controller V2</h3><p>A made-in-India control board counts coin pulses and switches the motor outputs.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section id="problem">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">The problem</span>
+      <h2>A machine that cannot be trusted is not used</h2>
+      <p class="lede">Our machine had two faults. The coin acceptor rejected coins, so nothing could be bought, and the spring was not rotating, so a pad could not be dispensed.</p>
+    </div>
+    <div class="grid g2">
+      <article class="card">
+        <span class="pill">What we found inside</span>
+        <h3 style="margin-top:12px">Everything is hand-fixed</h3>
+        <button class="zoom" data-zoom="side.jpg" data-cap="Coin acceptor and controller board held to the door with bolts, hot glue and tape." style="margin:14px 0"><img src="side.jpg" alt="Coin acceptor and controller board mounted on the inside of the cabinet door with glue and tape" loading="lazy" style="aspect-ratio:4/3"></button>
+        <ul>
+          <li>Boards and the coin acceptor are held on loose bolts and blobs of hot glue.</li>
+          <li>Cables are grouped with spiral wrap and cello tape.</li>
+          <li>Connectors are glued in place to stop them working loose.</li>
+          <li>The door latch is corroded.</li>
+        </ul>
+      </article>
+      <article class="card">
+        <span class="pill">Our objective</span>
+        <h3 style="margin-top:12px">Make it work, and make it maintainable</h3>
+        <button class="zoom" data-zoom="springs.jpg" data-cap="The three spiral rows with their motors on the right." style="margin:14px 0"><img src="springs.jpg" alt="Three white trays with steel spiral coils and a motor at the end of each" loading="lazy" style="aspect-ratio:4/3"></button>
+        <ul>
+          <li>Find out why the coin acceptor rejects coins and repair it.</li>
+          <li>Get the spring rotating so the pad is dispensed.</li>
+          <li>Document each part so the next person can service it quickly.</li>
+          <li>Suggest changes that make future repairs simpler.</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- SOLUTION -->
+<section class="alt" id="solution">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Our approach</span>
+      <h2>Six steps from open cabinet to tested machine</h2>
+    </div>
+    <ol class="flow" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px">
+      <li><span><b>Inspect.</b> Open the door and photograph every module and cable before touching anything.</span></li>
+      <li><span><b>Identify.</b> Read the labels on the power supply, coin acceptor, controller and motors.</span></li>
+      <li><span><b>Check power.</b> Confirm the 12 V supply reaches each module and that connections are secure.</span></li>
+      <li><span><b>Check coin path.</b> Test that the acceptor detects coins and sends a signal to the controller.</span></li>
+      <li><span><b>Check dispensing.</b> Run each of the three motors and watch the spiral turn.</span></li>
+      <li><span><b>Reassemble and test.</b> Close up, insert coins and collect a pad from the tray.</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="principle">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">How it works</span>
+      <h2>Insert coins and watch the machine run</h2>
+      <p class="lede">A simplified model of one purchase. Press a coin. When the credit reaches ₹5 the controller turns one motor and a pad drops into the tray.</p>
+    </div>
+    <div class="sim">
+      <div class="cab" aria-label="Machine model">
+        <span class="cab-title">Dispensing rows</span>
+        <div class="coil" id="coil1"><i></i><b>M1</b></div>
+        <div class="coil" id="coil2"><i></i><b>M2</b></div>
+        <div class="coil" id="coil3"><i></i><b>M3</b></div>
+        <span class="cab-title">Collect pad</span>
+        <div class="tray" id="tray">tray<span class="pad" id="pad"></span></div>
+        <span class="cab-title">Insert coin</span>
+        <div class="coins">
+          <button class="coinbtn" type="button" data-coin="1" aria-label="Insert one rupee coin">₹1</button>
+          <button class="coinbtn" type="button" data-coin="2" aria-label="Insert two rupee coin">₹2</button>
+          <button class="coinbtn" type="button" data-coin="5" aria-label="Insert five rupee coin">₹5</button>
+          <button class="iconbtn" type="button" id="simReset" style="align-self:center">Reset</button>
+        </div>
+      </div>
+      <div>
+        <ol class="steps" id="steps" aria-live="polite">
+          <li data-s="1"><b>1</b><span>Coin enters the acceptor and is checked against the coin types it has learned.</span></li>
+          <li data-s="2"><b>2</b><span>The acceptor sends a pulse. The controller adds the coin's value to the credit.</span></li>
+          <li data-s="3"><b>3</b><span>Credit reaches ₹5. The controller switches on one motor output.</span></li>
+          <li data-s="4"><b>4</b><span>The spiral turns, the pad falls off the end and lands in the collect-pad tray.</span></li>
+        </ol>
+        <div class="telemetry" style="margin-top:16px">
+          <div class="tel"><span>Credit</span><b id="tCredit">₹0</b></div>
+          <div class="tel"><span>Coins</span><b id="tCoins">0</b></div>
+          <div class="tel"><span>Motor</span><b id="tMotor">Idle</b></div>
+          <div class="tel"><span>Pads</span><b id="tPads">0</b></div>
+        </div>
+        <p class="note">Model only. Which row the real controller picks, and what it does with a coin that overshoots ₹5, depends on its settings and is not shown here.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HARDWARE -->
+<section class="alt" id="hardware">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Hardware</span>
+      <h2>The five modules inside the cabinet</h2>
+    </div>
+
+    <div class="part">
+      <button class="zoom tall" data-zoom="psu.jpg" data-cap="Metal-case switch-mode power supply with a five-way screw terminal block."><img src="psu.jpg" alt="Perforated metal power supply with a high-voltage caution label and screw terminals" loading="lazy"></button>
+      <div><span class="tag">Module 1</span><h3>Power supply (SMPS)</h3>
+        <p style="margin-top:10px">A switch-mode supply in a perforated metal case converts mains power to low-voltage DC for the electronics. The yellow label warns of high voltage inside and says the cover must only be removed by qualified service staff. Mains wiring enters through the black cable on the right of the terminal block.</p>
+        <ul style="color:var(--muted)"><li>Five screw terminals for mains in and DC out</li><li>Feeds the coin acceptor, controller and motors</li></ul></div>
+    </div>
+
+    <div class="part flip">
+      <button class="zoom tall" data-zoom="acceptor.jpg" data-cap="Programmable coin acceptor with two-digit display, SET buttons and LED indicators."><img src="acceptor.jpg" alt="Black coin acceptor unit with a two digit display, buttons and a row of LEDs" loading="lazy"></button>
+      <div><span class="tag">Module 2</span><h3>Programmable coin acceptor</h3>
+        <p style="margin-top:10px">Behind the front slot sits a coin acceptor with its own two-digit display, a SET button, two adjust buttons and a row of indicator LEDs. Its printed labels show the connections: DC12V, COIN, GND and COUNTER, a relay-style NO and NC pair, and a speed selector for Fast, Medium and Slow. A green "Passed QC" sticker is on the housing.</p>
+        <ul style="color:var(--muted)"><li>Learns coin types through its SET menu</li><li>Sends a pulse on the COIN line for each accepted coin</li></ul></div>
+    </div>
+
+    <div class="part">
+      <button class="zoom" data-zoom="controller.jpg" data-cap="EDL Vending Controller V2, made in India."><img src="controller.jpg" alt="Green EDL Vending Controller V2 circuit board with two push buttons, jumpers and connectors" loading="lazy"></button>
+      <div><span class="tag">Module 3</span><h3>EDL Vending Controller V2</h3>
+        <p style="margin-top:10px">The brain of the machine. The board has UP/SELECT and DOWN buttons, a five-position jumper block (JP1, positions 1 to 5), a three-pin power and signal header marked +BAT, − and SIG, an output header for the motors, and output pins marked M1 to M4 with a row of LEDs D1 to D7. Two 330 µF 35 V capacitors and a voltage regulator condition the supply.</p>
+        <ul style="color:var(--muted)"><li>Four motor outputs marked; this machine uses three rows</li><li>Settings are changed with the two on-board buttons</li></ul></div>
+    </div>
+
+    <div class="part flip">
+      <button class="zoom" data-zoom="motor.jpg" data-cap="Geared DC motor with a small sensor board and connector at the end of a spiral row."><img src="motor.jpg" alt="Black geared DC motor fixed to a steel spiral with a small green circuit board and white connector" loading="lazy"></button>
+      <div><span class="tag">Module 4</span><h3>Geared DC motors</h3>
+        <p style="margin-top:10px">One motor drives each spiral. The label reads 12 V DC, 20 RPM, ±10 %. A small green board with a connector sits beside each motor, and its wires run back along the cabinet wall to the controller in a taped bundle. The slow gear-down gives the torque needed to push a pad forward one turn at a time.</p>
+        <ul style="color:var(--muted)"><li>12 V DC, 20 RPM</li><li>Three identical units, one per row</li></ul></div>
+    </div>
+
+    <div class="part">
+      <button class="zoom" data-zoom="springs.jpg" data-cap="Three dispensing rows. Pads sit between the coils and move to the front as the spiral turns."><img src="springs.jpg" alt="Three rows of steel spiral coils in white channels, each with a motor at the right-hand end" loading="lazy"></button>
+      <div><span class="tag">Module 5</span><h3>Spiral dispensing rows</h3>
+        <p style="margin-top:10px">Pads are stacked between the turns of a steel spiral lying in a white channel. When the motor turns the spiral one revolution, the front pad moves off the end and falls to the collection tray behind the "Collect Pad" opening in the door.</p>
+        <ul style="color:var(--muted)"><li>Three rows stacked one above the other</li><li>Each row visible through a window in the door</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- SOLIDWORKS -->
+<section id="solidworks">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">3D model</span>
+      <h2>Our SolidWorks model of the machine</h2>
+      <p class="lede">We modelled the vending machine cabinet in SolidWorks. A 3D model lets us check how the door, the dispensing rows and the electronics fit together before anything is cut or changed.</p>
+    </div>
+    <div class="two" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center">
+      <figure class="fig vid"><video controls preload="none" playsinline poster="poster-solidworks.jpg"><source src="solidworks-model.mp4" type="video/mp4"></video><figcaption><b>Completed SolidWorks model.</b> The model is rotated to show the door and the inside of the cabinet.</figcaption></figure>
+      <div class="grid">
+        <div class="card"><h3>Door</h3><p>Three oval windows for the dispensing rows, matching the three windows on the real front panel.</p></div>
+        <div class="card"><h3>Inside</h3><p>Stacked dispensing rows, with space at the lower corner for the electronics.</p></div>
+        <div class="card"><h3>Why we modelled it</h3><p>To document the machine's dimensions and layout so a part can be remade or replaced to fit.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ELECTRONICS -->
+<section id="electronics">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Electronics</span>
+      <h2>How the modules are connected</h2>
+      <p class="lede">The signal paths below are drawn from the printed labels and the way the cables run in our photos.</p>
+    </div>
+    <div class="diagram">
+      <svg viewBox="0 0 900 300" role="img" aria-label="Block diagram: mains to power supply, power supply to coin acceptor, controller and motors; coin acceptor signal to controller; controller to three motors, which turn the spirals">
+        <rect class="dg-box" x="10" y="115" width="120" height="70" rx="10"/><text class="dg-t" x="70" y="146" text-anchor="middle">Mains</text><text class="dg-s" x="70" y="166" text-anchor="middle">AC input</text>
+        <rect class="dg-box" x="180" y="115" width="140" height="70" rx="10"/><text class="dg-t" x="250" y="146" text-anchor="middle">Power supply</text><text class="dg-s" x="250" y="166" text-anchor="middle">SMPS to 12 V DC</text>
+        <rect class="dg-box" x="380" y="20" width="160" height="70" rx="10"/><text class="dg-t" x="460" y="51" text-anchor="middle">Coin acceptor</text><text class="dg-s" x="460" y="71" text-anchor="middle">DC12V · COIN · GND</text>
+        <rect class="dg-hot" x="380" y="115" width="160" height="70" rx="10"/><text class="dg-t" x="460" y="146" text-anchor="middle">EDL Controller V2</text><text class="dg-s" x="460" y="166" text-anchor="middle">+BAT · − · SIG</text>
+        <rect class="dg-box" x="610" y="20" width="130" height="50" rx="10"/><text class="dg-t" x="675" y="51" text-anchor="middle">Motor M1</text>
+        <rect class="dg-box" x="610" y="125" width="130" height="50" rx="10"/><text class="dg-t" x="675" y="156" text-anchor="middle">Motor M2</text>
+        <rect class="dg-box" x="610" y="230" width="130" height="50" rx="10"/><text class="dg-t" x="675" y="261" text-anchor="middle">Motor M3</text>
+        <rect class="dg-box" x="780" y="115" width="110" height="70" rx="10"/><text class="dg-t" x="835" y="146" text-anchor="middle">Spirals</text><text class="dg-s" x="835" y="166" text-anchor="middle">pad to tray</text>
+        <path class="dg-l" d="M130 150H180"/><path class="dg-l" d="M320 150H380"/><path class="dg-l" d="M250 115V55H380"/>
+        <path class="dg-p" d="M460 90V115"/><text class="dg-s" x="470" y="106">coin pulse</text>
+        <path class="dg-p" d="M540 140H575V45H610"/><path class="dg-p" d="M540 150H610"/><path class="dg-p" d="M540 160H575V255H610"/>
+        <path class="dg-l" d="M740 45H760V140H780"/><path class="dg-l" d="M740 150H780"/><path class="dg-l" d="M740 255H760V160H780"/>
+        <path class="dg-l" d="M250 185V255H610"/><text class="dg-s" x="300" y="272">12 V to motors</text>
+        <circle cx="30" cy="30" r="5" fill="var(--steel)"/><text class="dg-s" x="42" y="34">power</text>
+        <circle cx="30" cy="50" r="5" fill="var(--accent)"/><text class="dg-s" x="42" y="54">signal</text>
+      </svg>
+    </div>
+
+    <div class="grid g2" style="margin-top:28px">
+      <div>
+        <h3 style="margin-bottom:12px">Coin acceptor labels</h3>
+        <div class="tablewrap"><table>
+          <tr><th>Label</th><th>Meaning</th></tr>
+          <tr><td><code>DC12V</code></td><td>12 V supply input</td></tr>
+          <tr><td><code>COIN</code></td><td>Pulse output for each accepted coin</td></tr>
+          <tr><td><code>GND</code></td><td>Ground</td></tr>
+          <tr><td><code>COUNTER</code></td><td>Counter output</td></tr>
+          <tr><td><code>NO / NC</code></td><td>Normally-open and normally-closed contacts</td></tr>
+          <tr><td><code>Fast · Medium · Slow</code></td><td>Pulse speed selection</td></tr>
+          <tr><td><code>SET</code></td><td>Button and header to enter the learning menu</td></tr>
+        </table></div>
+      </div>
+      <div>
+        <h3 style="margin-bottom:12px">Controller board labels</h3>
+        <div class="tablewrap"><table>
+          <tr><th>Label</th><th>Where / what</th></tr>
+          <tr><td><code>+BAT · − · SIG</code></td><td>Three-pin header for supply and coin signal</td></tr>
+          <tr><td><code>JP1 (1 to 5)</code></td><td>Five-position jumper block</td></tr>
+          <tr><td><code>SW1 UP/SELECT</code></td><td>Menu button</td></tr>
+          <tr><td><code>SW2 DOWN</code></td><td>Menu button</td></tr>
+          <tr><td><code>JP2</code></td><td>Output header with the coloured motor wires</td></tr>
+          <tr><td><code>M1 to M4, BEN, CEN</code></td><td>Output pins marked on the board edge</td></tr>
+          <tr><td><code>D1 to D7</code></td><td>Indicator LEDs</td></tr>
+        </table></div>
+      </div>
+    </div>
+    <p class="note">Wire colours in our photos run yellow, green, grey, red and black. They are grouped under spiral wrap, so always trace a wire end to end before replacing a connector.</p>
+  </div>
+</section>
+
+<!-- GALLERY -->
+<section class="alt" id="gallery">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Photo archive</span>
+      <h2>The machine, inside and out</h2>
+      <p class="lede">Tap any photo to enlarge it.</p>
+    </div>
+    <div class="gallery" id="galleryGrid"></div>
+  </div>
+</section>
+
+<!-- VIDEOS -->
+<section id="videos">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Videos</span>
+      <h2>See it in action</h2>
+    </div>
+    <div class="vids">
+      <figure class="fig vid"><video controls preload="none" playsinline poster="poster-vlog.jpg"><source src="team-vlog.mp4" type="video/mp4"></video><figcaption><b>Team vlog.</b> The group introduces the project beside the machine.</figcaption></figure>
+      <figure class="fig vid"><video controls preload="none" playsinline poster="poster-test.jpg"><source src="power-test.mp4" type="video/mp4"></video><figcaption><b>Coin acceptor test.</b> The repaired coin detector taking a coin.</figcaption></figure>
+      
+    </div>
+  </div>
+</section>
+
+<!-- FINDINGS -->
+<section class="alt" id="findings">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Troubleshooting</span>
+      <h2>Two faults, both solved</h2>
+      <p class="lede">We inspected the whole machine first, then worked on each fault in turn.</p>
+    </div>
+    <div class="grid g2">
+      <article class="card">
+        <span class="pill">Fault 1 · Solved</span>
+        <h3 style="margin-top:12px">Coin acceptor rejected every coin</h3>
+        <p><b style="color:var(--ink)">Problem:</b> The coin acceptor rejected the coins we inserted, so the credit never reached ₹5 and no pad could be bought.</p>
+        <p style="margin-top:10px"><b style="color:var(--ink)">What we did:</b> We inspected the whole machine and repaired the coin detector.</p>
+        <p style="margin-top:10px"><b style="color:var(--ink)">Result:</b> The coin detector now collects the coin. See the coin acceptor test video below.</p>
+      </article>
+      <article class="card">
+        <span class="pill">Fault 2 · Solved</span>
+        <h3 style="margin-top:12px">Spring not rotating</h3>
+        <p><b style="color:var(--ink)">Problem:</b> After the coin fix, the spring (the spiral that pushes the pad forward) was not rotating, so no pad came out.</p>
+        <p style="margin-top:10px"><b style="color:var(--ink)">What we did:</b> We called the Nakshatra Technology agent, who guided us step by step over a video call.</p>
+        <p style="margin-top:10px"><b style="color:var(--ink)">Result:</b> The spring now rotates again, resolved with his guidance.</p>
+      </article>
+    </div>
+    <div class="vids" style="grid-template-columns:minmax(0,1fr);max-width:720px;margin-top:28px">
+      <figure class="fig vid"><video controls preload="none" playsinline poster="poster-test.jpg"><source src="power-test.mp4" type="video/mp4"></video><figcaption><b>Coin acceptor test.</b> The repaired coin detector taking a coin at the door panel.</figcaption></figure>
+    </div>
+
+    <h3 style="margin:48px 0 16px">Other observations and recommendations</h3>
+    <div class="find">
+      <button class="zoom" data-zoom="latch.jpg" data-cap="Door latch with rust on the hasp and the door frame." aria-label="Enlarge latch photo"><img src="latch.jpg" alt="Rusty metal latch on the edge of the machine door" loading="lazy" style="aspect-ratio:3/4"></button>
+      <div class="finding">
+        <div class="card"><span class="k">Door latch</span><p><b style="color:var(--ink)">Observation:</b> The hasp and the frame around it show rust spots.</p><p class="rec"><b>Recommendation:</b> Replace with a stainless latch and fit a small padlock to protect the cash and stock.</p></div>
+        <div class="card"><span class="k">Mounting</span><p><b style="color:var(--ink)">Observation:</b> The coin acceptor and controller hang on bolts, with hot glue holding the connectors.</p><p class="rec"><b>Recommendation:</b> Use plastic standoffs and screw-in terminal blocks so a board can be removed without cutting glue.</p></div>
+        <div class="card"><span class="k">Wiring</span><p><b style="color:var(--ink)">Observation:</b> Wires are bundled with spiral wrap and cello tape, and several share similar colours.</p><p class="rec"><b>Recommendation:</b> Label both ends of every cable and secure the bundle with cable clips.</p></div>
+        <div class="card"><span class="k">After every repair</span><p class="rec">Run all three motors and insert a ₹1, ₹2 and ₹5 coin to confirm the full cycle works.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- APPLICATIONS -->
+<section id="applications">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Applications</span>
+      <h2>Where this knowledge helps</h2>
+      <p class="lede">Possible uses of the skills and documentation from this project. These are future possibilities, not results we have measured.</p>
+    </div>
+    <div class="grid g3">
+      <div class="card"><h3>Campus restrooms</h3><p>Keep machines in colleges and hostels working through the academic year.</p></div>
+      <div class="card"><h3>Schools</h3><p>Reliable access to pads for students without a trip to a shop.</p></div>
+      <div class="card"><h3>Public buildings</h3><p>Offices, bus stations and hospitals where a vending unit is installed.</p></div>
+      <div class="card"><h3>Other coin machines</h3><p>The same acceptor, controller and motor chain appears in many small dispensers.</p></div>
+      <div class="card"><h3>Service guides</h3><p>Our labelled photos can seed a simple maintenance checklist.</p></div>
+      <div class="card"><h3>Teaching</h3><p>A compact example of power, sensing, control and actuation working together.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- TEAM -->
+<section class="alt" id="team">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Team</span>
+      <h2>Group 31</h2>
+    </div>
+    <div class="group-chip">Group no. <b>31</b> · Makerspace (Tinker's Lab) · Sanjivani University</div>
+    <div class="team">
+      <div class="card person"><div class="avatar" aria-hidden="true">SP</div><h3>Shruti Palkhede</h3><div class="role">Team Member</div></div>
+      <div class="card person lead"><div class="avatar" aria-hidden="true">SK</div><h3>Shravani Kalamkar</h3><div class="role">Team Leader</div></div>
+      <div class="card person"><div class="avatar" aria-hidden="true">DS</div><h3>Dikvisha Shinde</h3><div class="role">Team Member</div></div>
+      <div class="card person"><div class="avatar" aria-hidden="true">MW</div><h3>Mayuri Wagh</h3><div class="role">Team Member</div></div>
+    </div>
+    <div class="card person" style="margin-top:20px;display:flex;gap:18px;align-items:center;max-width:520px"><div class="avatar" aria-hidden="true" style="margin:0;flex:none">KW</div><div><h3>Dr. Kiran Wakchaure</h3><div class="role">Project Guide · Makerspace (Tinker's Lab), Sanjivani University</div></div></div>
+  </div>
+</section>
+
+<!-- SUMMARY -->
+<section id="summary">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Project summary</span>
+      <h2>What this project covers</h2>
+    </div>
+    <div class="grid g2">
+      <div class="card"><h3>What we did</h3><p>We inspected a Stayhappy sanitary napkin vending machine whose coin acceptor rejected coins. We repaired the coin detector, then fixed the non-rotating spring with a video call from a Nakshatra Technology agent, and documented every module along the way.</p></div>
+      <div class="card"><h3>What we learned</h3><p>A vending machine is a chain of simple modules. Finding a fault means checking each link in order, and neat, labelled wiring turns a long repair into a short one. We also learned laser cutting, described below.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- NEW THINGS LEARNED -->
+<section class="alt" id="new-things-learned">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">New things learned</span>
+      <h2>Laser cutting with LaserCAD</h2>
+      <p class="lede">Alongside the repair we learned to design a part on screen and cut it on a CO2 laser. Our practice piece is a name tag cut from MDF.</p>
+    </div>
+    <div class="two">
+      <div>
+        <h3 style="margin-bottom:16px">Workflow in LaserCAD</h3>
+        <ol class="flow">
+          <li><span><b>Open a new document.</b> The workspace is 1200 × 900 mm, matching the machine bed.</span></li>
+          <li><span><b>Draw the outline.</b> The ellipse tool gives an oval of 70 × 30 mm.</span></li>
+          <li><span><b>Add a hanging hole.</b> A second ellipse of about 6.9 × 6.2 mm sits near one end.</span></li>
+          <li><span><b>Type the name.</b> The text tool places SHRUTI, shown as cyan outlines on its own layer.</span></li>
+          <li><span><b>Set layers.</b> Each colour has a mode, speed and power value.</span></li>
+          <li><span><b>Connect and position.</b> The Control Panel links to the machine on COM34. Datum and Origin set the start point.</span></li>
+          <li><span><b>Download and start.</b> The document is sent to the machine with one work pass and Re-Order Objects ticked, then Start runs the job.</span></li>
+        </ol>
+        <div class="card" style="margin-top:22px"><span class="pill">Parameter chart</span>
+          <div style="display:grid;gap:16px;margin-top:14px">
+            <div class="tablewrap" style="border:0"><table style="min-width:0">
+              <tr><th>Layer</th><th>Mode</th><th>Speed</th><th>Power</th></tr>
+              <tr><td>Black</td><td>Cut</td><td>60</td><td>15</td></tr>
+              <tr><td>Cyan</td><td>Cut</td><td>100</td><td>50</td></tr>
+            </table></div>
+            <button class="zoom shot" data-zoom="cad-panel.jpg" data-cap="LaserCAD Control Panel: layer options with mode, speed and power."><img src="cad-panel.jpg" alt="LaserCAD control panel with layer table" loading="lazy" style="max-height:360px;width:auto;margin:0 auto"></button>
+          </div></div>
+        <p class="note">Values as entered in our LaserCAD layer table. Speed and power must be tuned to the material and thickness.</p>
+      </div>
+      <div>
+        <button class="zoom tall" data-zoom="tag.jpg" data-cap="The finished MDF name tag with SHRUTI engraved."><img src="tag.jpg" alt="Finished oval MDF name tag with SHRUTI engraved in dark brown letters, held in a hand" loading="lazy" style="max-height:520px"></button>
+        <p class="note">Result: the finished name tag.</p>
+        <figure class="fig vid" style="margin-top:20px"><video controls preload="none" playsinline poster="poster-laser.jpg" style="max-height:520px;margin:0 auto"><source src="laser-cutting.mp4" type="video/mp4"></video><figcaption><b>Laser cutting video.</b> The machine engraves SHRUTI and cuts the MDF.</figcaption></figure>
+      </div>
+    </div>
+
+    <h3 style="margin:44px 0 16px">Screens from the software</h3>
+    <div class="grid g3">
+      <figure class="fig"><button class="zoom shot" data-zoom="cad-blank.jpg" data-cap="New LaserCAD document, workspace 1200 by 900 mm."><img src="cad-blank.jpg" alt="Empty LaserCAD workspace" loading="lazy"></button><figcaption>Empty workspace, 1200 × 900 mm</figcaption></figure>
+      <figure class="fig"><button class="zoom shot" data-zoom="cad-ellipse.jpg" data-cap="Oval outline, 70 by 30 mm."><img src="cad-ellipse.jpg" alt="LaserCAD with a 70 by 30 millimetre ellipse selected" loading="lazy"></button><figcaption>Oval outline, 70 × 30 mm</figcaption></figure>
+      <figure class="fig"><button class="zoom shot" data-zoom="cad-hole.jpg" data-cap="Small ellipse for a hanging hole."><img src="cad-hole.jpg" alt="LaserCAD with a small ellipse selected inside the oval" loading="lazy"></button><figcaption>Small ellipse for the hole</figcaption></figure>
+      <figure class="fig"><button class="zoom shot" data-zoom="cad-design.jpg" data-cap="Finished design: oval, hole and the name SHRUTI on two layers."><img src="cad-design.jpg" alt="LaserCAD design with oval outline, hole and cyan SHRUTI letters" loading="lazy"></button><figcaption>Design with text on a second layer</figcaption></figure>
+      <figure class="fig"><button class="zoom shot" data-zoom="cad-panel.jpg" data-cap="Control Panel: machine name COM34, layer table and movement buttons."><img src="cad-panel.jpg" alt="LaserCAD control panel with layer options and machine control buttons" loading="lazy" style="max-height:340px;margin:0 auto;width:auto"></button><figcaption>Control Panel and layer options</figcaption></figure>
+      <figure class="fig"><button class="zoom shot" data-zoom="cad-download.jpg" data-cap="Download Document dialog."><img src="cad-download.jpg" alt="LaserCAD Download Document dialog" loading="lazy" style="max-height:340px;margin:0 auto;width:auto"></button><figcaption>Download Document dialog</figcaption></figure>
+    </div>
+
+    <h3 style="margin:44px 0 16px">Laser safety rules</h3>
+    <ul class="sop" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <li><b>Never leave a running job.</b> Stay at the machine until the cut finishes.</li>
+      <li><b>Keep the lid closed</b> while the laser is firing and use the machine's eye shielding.</li>
+      <li><b>Switch on the exhaust</b> so smoke and fumes leave the bed.</li>
+      <li><b>Use only laser-safe material</b> such as MDF, wood or acrylic. Never cut PVC.</li>
+      <li><b>Keep a fire extinguisher</b> within reach and clear scrap from the bed.</li>
+      <li><b>Check the box first.</b> Use Run Box to see that the job fits on the sheet.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div><h4>Stayhappy Vending Repair</h4><p>Group 31 project on repairing a sanitary napkin vending machine. Makerspace (Tinker's Lab), Sanjivani University.</p></div>
+      <div><h4>Sections</h4><ul><li><a href="#about">About</a></li><li><a href="#principle">How it works</a></li><li><a href="#hardware">Hardware</a></li><li><a href="#electronics">Electronics</a></li></ul></div>
+      <div><h4>Team</h4><ul><li>Shruti Palkhede</li><li>Shravani Kalamkar (Leader)</li><li>Shruti Palkhede</li><li>Mayuri Wagh</li><li>Guide: Dr. Kiran Wakchaure</li></ul></div>
+    </div>
+    <div class="copy"><span>© 2026 Group 31 · Sanjivani University. All rights reserved.</span><a href="#hero">Back to top ↑</a></div>
+  </div>
+</footer>
+
+<div id="lb" role="dialog" aria-modal="true" aria-label="Enlarged photo"><button type="button" id="lbClose">Close</button><img id="lbImg" alt=""><p id="lbCap"></p></div>
+
+<script>
+(function(){
+  // theme
+  var root=document.documentElement, tb=document.getElementById('themeBtn');
+  try{var t=localStorage.getItem('theme'); if(t) root.setAttribute('data-theme',t);}catch(e){}
+  tb.addEventListener('click',function(){
+    var cur=root.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+    var nxt=cur==='dark'?'light':'dark'; root.setAttribute('data-theme',nxt);
+    try{localStorage.setItem('theme',nxt);}catch(e){}
+  });
+  // menu
+  var nav=document.getElementById('nav'), mb=document.getElementById('menuBtn');
+  mb.addEventListener('click',function(){var o=nav.classList.toggle('open');mb.setAttribute('aria-expanded',o);});
+  nav.addEventListener('click',function(e){if(e.target.tagName==='A'){nav.classList.remove('open');mb.setAttribute('aria-expanded','false');}});
+
+  // gallery
+  var photos=[
+    ['front','Front panel','Front door: three dispensing windows, ₹5 price, coin slot and the Collect Pad opening.'],
+    ['coin2','Coin slot, close view','Second view of the coin plate on the door.'],
+    ['latch','Door latch','Latch with rust on the hasp and frame.'],
+    ['springs','Dispensing rows','Three spiral rows with a motor at the end of each.'],
+    ['motor','Motor and sensor board','12 V DC geared motor with its small board and connector.'],
+    ['psu','Power supply','Metal-case SMPS with a high-voltage caution label.'],
+    ['acceptor','Coin acceptor','Programmable acceptor with display, SET buttons and LEDs.'],
+    ['controller','Controller board','EDL Vending Controller V2 with its connectors.'],
+    ['side','Inside the door','Acceptor and controller mounted together on the door.']
+  ];
+  var g=document.getElementById('galleryGrid');
+  photos.forEach(function(p){
+    var f=document.createElement('figure'); f.className='fig';
+    f.innerHTML='<button class="zoom" data-zoom="'+p[0]+'.jpg" data-cap="'+p[2]+'"><img src="'+p[0]+'.jpg" alt="'+p[2]+'" loading="lazy"></button><figcaption>'+p[1]+'</figcaption>';
+    g.appendChild(f);
+  });
+
+  // lightbox
+  var lb=document.getElementById('lb'), li=document.getElementById('lbImg'), lc=document.getElementById('lbCap');
+  function open(src,cap){li.src=src;li.alt=cap||'';lc.textContent=cap||'';lb.classList.add('open');document.getElementById('lbClose').focus();}
+  function close(){lb.classList.remove('open');li.removeAttribute('src');}
+  document.addEventListener('click',function(e){
+    var z=e.target.closest('[data-zoom]'); if(z){open(z.getAttribute('data-zoom'),z.getAttribute('data-cap'));return;}
+    if(e.target===lb||e.target.id==='lbClose')close();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+
+  // simulator
+  var credit=0,coins=0,pads=0,row=0,busy=false;
+  var steps=[].slice.call(document.querySelectorAll('#steps li'));
+  var tC=document.getElementById('tCredit'),tN=document.getElementById('tCoins'),tM=document.getElementById('tMotor'),tP=document.getElementById('tPads');
+  var btns=[].slice.call(document.querySelectorAll('.coinbtn')), pad=document.getElementById('pad');
+  function setStep(n){steps.forEach(function(li,i){li.classList.toggle('on',i+1===n);li.classList.toggle('done',i+1<n);});}
+  function paint(){tC.textContent='₹'+credit;tN.textContent=coins;tP.textContent=pads;}
+  function lock(v){busy=v;btns.forEach(function(b){b.disabled=v;});}
+  function dispense(){
+    var c=document.getElementById('coil'+(row%3+1)); row++;
+    setStep(3); tM.textContent='M'+(((row-1)%3)+1); c.classList.add('run');
+    setTimeout(function(){
+      setStep(4); c.classList.remove('run'); tM.textContent='Idle';
+      pad.classList.remove('drop'); void pad.offsetWidth; pad.classList.add('drop');
+      pads++; credit=0; paint();
+      setTimeout(function(){lock(false);},1100);
+    },1500);
+  }
+  btns.forEach(function(b){b.addEventListener('click',function(){
+    if(busy)return; lock(true);
+    var v=+b.getAttribute('data-coin'); coins++; setStep(1); pad.classList.remove('drop');
+    setTimeout(function(){
+      credit+=v; paint(); setStep(2);
+      setTimeout(function(){ if(credit>=5){dispense();} else {lock(false);} },600);
+    },600);
+  });});
+  document.getElementById('simReset').addEventListener('click',function(){credit=0;coins=0;pads=0;row=0;busy=false;lock(false);tM.textContent='Idle';setStep(0);pad.classList.remove('drop');paint();});
+  paint();
+})();
+</script>
+
+</body>
+</html>
